@@ -23,6 +23,7 @@ What is built and what is next: **[docs/roadmap.md](docs/roadmap.md)**. Working 
 | [docs/architecture.md](docs/architecture.md) | How the system runs today, the product rules, and the multi-site design |
 | [docs/db-schema/schema.md](docs/db-schema/schema.md) | Postgres schema of record, with a section per migration |
 | [docs/db-schema/schema-reasoning.md](docs/db-schema/schema-reasoning.md) | Why the schema is shaped that way |
+| [docs/compilers.md](docs/compilers.md) | Per console: the compilers games were built with, their versions, and where the decomp community gets them |
 | [docs/foundations-plan.md](docs/foundations-plan.md) | Early decisions being revisited, and the plan for each |
 | [docs/matchd-scaling.md](docs/matchd-scaling.md) | matchd measurements, capacity, and cost |
 | [docs/policy/](docs/policy) | Content policy, terms of use, privacy policy (drafts; the site shows them at `/policy`, `/terms`, `/privacy`) |

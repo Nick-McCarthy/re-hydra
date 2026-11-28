@@ -75,7 +75,7 @@ These steps add compile capacity and keep the lease, the digest, and the byte ma
 
 ## Compilers
 
-How matchd is laid out, and when a console needs a new family, toolchain, or target, is in [architecture.md](architecture.md#matchd-layout).
+How matchd is laid out, and when a console needs a new family, toolchain, or target, is in [architecture.md](architecture.md#matchd-layout). The compilers retail games were built with, and where the community gets them, are in [compilers.md](compilers.md).
 
 Each registered compiler below is a public build. Licensed SDK compilers are not installed, and a ROM built with one will not match the public stand-in. Ghidra compiler specs describe calling conventions. They are not these binaries.
 
@@ -162,21 +162,33 @@ This waits until the us-east-1 pool is dull. The writer stays in us-east-1. The 
 
 ## Next
 
-In this order. The first decides whether re-hydra can match retail games at all. The second and third (both done) make the lease and match code safer to change before the fourth extends what a match checks.
+In this order. The first decides whether re-hydra can match retail games at all; its legal side is researched by the owner. The second and third (both done) make the lease and match code safer to change before the fourth extends what a match checks.
 
 Alongside these, launch work goes on: the us-east-1 deploy (First deployment above) and the open foundations items, agreements before launch and the built CLI before the npm release ([foundations-plan.md](foundations-plan.md)).
 
-### 1. Compilers, and what the law allows
+### 1. Compilers that can match
 
-A match needs the compiler that built the game. Every registered image is a public build, and most retail games were built with a licensed SDK compiler: IDO for most N64 games, particular Metrowerks versions for GameCube and Wii, PSY-Q for PlayStation, SN Systems for several consoles. Those are different binaries, so their games will not match today. Real retail matches are realistic only where the community compiler is the one the game used, such as `agbcc` for GBA games built with it.
+A match needs the compiler build that made the game, at its version and flags, and on some consoles its assembler. Every registered image is a stand-in: a modern GCC or Clang, or mwcc-rs, a reimplementation. Only `gba-agbcc` is a compiler retail games were built with. [compilers.md](compilers.md) lists, per console, the compilers games used, the versions in circulation, and where the decomp community gets each one.
 
-Questions to settle, with a lawyer:
+Licensing and the law are researched separately by the owner. The plan below is the technical work. Each compiler waits for that answer before it runs on the site. Until then it can be built and measured locally.
 
-- Whether the operator may run original compiler binaries in matchd as a service, which ones, and on what terms. Running a binary on a server and handing it out are different questions.
-- If some may only run on a contributor's own machine: the proof would then be a claim anyone with the compiler can recheck, not a server-side match. Decide whether the site accepts that, and how it marks such matches.
-- For each console, which compilers its games were built with, and how to tell from the binary.
+1. **Measure against a known answer.** For each image, compile functions from a public matching decomp of that console and count how many match. Start with `gba-agbcc` against pret's `pokeemerald`, and `gamecube-mwcc` (mwcc-rs) against a GameCube decomp. This shows whether the match pipeline (masking, relocations, flags) is right before more compilers are added.
+2. **Add the GCC- and LLVM-based compilers first.** Rebuilds from source, by expected value:
+   - PlayStation: `old-gcc` (2.5.7 to 2.95.2, PSY-Q variants) with `maspsx`;
+   - N64: KMC GCC 2.7.2 (`decompals/mips-gcc-2.7.2`);
+   - Switch: upstream Clang 3.9.1 and 4.0.1;
+   - PS2: EE GCC builds;
+   - Saturn: Cygnus GCC 2.7;
+   - GBA: `old_agbcc` and `agbccpp`, beside today's `agbcc`.
+3. **Then the proprietary compilers, if the legal answer allows.** IDO 5.3 and 7.1 (through `ido-static-recomp`), Metrowerks for GameCube, Wii, DS, PS2, and PSP, ARM's `armcc` for 3DS, Hitachi SHC for Dreamcast, MSVC for Windows, Xbox, and Xbox 360, and Green Hills for Wii U.
+4. **Toolchain steps beyond the compiler.**
+   - An assembler step in the image: PS1 needs `maspsx` between the compiler and GNU `as`, and some PS2 setups do too.
+   - Windows-only compilers (Metrowerks, MSVC, armcc, SHC, Green Hills) need `wibo` or Wine inside matchd's sandbox. Check that the sandbox allows it, and what it costs per compile.
+5. **One version per pin.** A project already pins one compiler, version, and flags (architecture.md, Compile). Register each version as its own pin, such as `ps1-gcc:2.7.2-psx` or `gamecube-mwcc:233_163n`, so a project names the exact build. Show the choice on the project settings page, with the example games from compilers.md.
+6. **Help owners pick the compiler.** Owners pick by hand first. Later, the import could suggest one from signs in the binary: compiler strings, SDK library versions, the object format. Decomp projects usually already know the answer for a game, so the project page should ask for it.
+7. **Label the stand-ins.** The modern GCC and Clang images stay for homebrew and for testing the pipeline. The site says on the project page that retail games will not match them. `wiiu-gcc` is the wrong compiler family for Wii U games (they used Green Hills). PS3, PS4, PS5, and Genesis stay stand-in only until a community compiler exists.
 
-The result is a list of compilers per target with the legal basis for each. matchd already pins a new binary with a new toolchain file and target (see [architecture.md](architecture.md#matchd-layout)).
+The step is done when each console in compilers.md has either a measured image whose matches were checked against a public decomp, or a stated reason it has none.
 
 ### 2. One module for chunk state
 
