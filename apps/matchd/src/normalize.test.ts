@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { extractSymbolMachineCode, scoreMaskedBytes } from "./normalize.js"
-import { symbolSize } from "./symbols.js"
+import { symbolAliases, symbolSize } from "./symbols.js"
 
 const callDump = `
 0000000000000000 <call9>:
@@ -31,6 +31,26 @@ test("nm -S size ignores the padding between symbols", () => {
   const nm = "0000000000000000 0000000000000004 T add1\n0000000000000010 0000000000000006 T and1\n"
   assert.equal(symbolSize(nm, "add1"), 4)
   assert.equal(symbolSize(nm, "and1"), 6)
+})
+
+test("nm -S size takes the exact name over a helper with a leading underscore", () => {
+  const nm = "000006e8 000000a4 t _TriggerEgg\n000007b4 0000001c T TriggerEgg\n00000010 00000008 T _OnlyPrefixed\n"
+  assert.equal(symbolSize(nm, "TriggerEgg"), 0x1c)
+  assert.equal(symbolSize(nm, "_TriggerEgg"), 0xa4)
+  assert.equal(symbolSize(nm, "OnlyPrefixed"), 8)
+})
+
+test("an alias objdump does not print is found through its other name", () => {
+  const nm = "00002aa4 00000004 T GetMonData2\n00002aa4 00000004 T GetMonData3\n00002aa8 00000002 T Other\n"
+  const dump = "00002aa4 <GetMonData2>:\n    2aa4:\tb500      \tpush\t{lr}\n    2aa6:\tbd00      \tpop\t{pc}\n\n00002aa8 <Other>:\n    2aa8:\t4770      \tbx\tlr\n"
+  assert.deepEqual(symbolAliases(nm, "GetMonData3"), ["GetMonData2"])
+  assert.deepEqual(symbolAliases(nm, "Other"), [])
+  const without = extractSymbolMachineCode(dump, "GetMonData3", 4)
+  assert.equal(without.ok, false)
+  const extracted = extractSymbolMachineCode(dump, "GetMonData3", 4, undefined, "little", symbolAliases(nm, "GetMonData3"))
+  assert.equal(extracted.ok, true)
+  if (!extracted.ok) return
+  assert.deepEqual([...extracted.bytes], [0x00, 0xb5, 0x00, 0xbd])
 })
 
 test("symbol bytes stop at the symbol size", () => {

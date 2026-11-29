@@ -43,9 +43,29 @@ const parseNm = (dump: string): Array<NmRow> => {
  * That size is still the `.text` extent, including the traceback after `blr`.
  */
 export const symbolSize = (nmDump: string, name: string): number | undefined => {
-  const hits = parseNm(nmDump).filter((row) => row.name === name || row.name === `_${name}`)
-  if (hits.length !== 1) return undefined
-  return hits[0]?.size
+  const rows = parseNm(nmDump)
+  // The exact name wins. `_name` is the i386 COFF and sh-elf form, and C code
+  // often has both `name` and a helper `_name` in one file.
+  for (const candidate of [name, `_${name}`]) {
+    const hits = rows.filter((row) => row.name === candidate)
+    if (hits.length === 1) return hits[0]?.size
+    if (hits.length > 1) return undefined
+  }
+  return undefined
+}
+
+/**
+ * Other names for the same function: symbols at the same address with the
+ * same size, such as `__attribute__((alias))`. objdump labels an address with
+ * one name only, so the disassembly may show an alias instead.
+ */
+export const symbolAliases = (nmDump: string, name: string): ReadonlyArray<string> => {
+  const rows = parseNm(nmDump)
+  const own = rows.find((row) => row.name === name) ?? rows.find((row) => row.name === `_${name}`)
+  if (own === undefined || own.size === undefined) return []
+  return rows
+    .filter((row) => row.name !== own.name && row.addr === own.addr && row.size === own.size && row.kind.toLowerCase() === own.kind.toLowerCase())
+    .map((row) => row.name)
 }
 
 const baseName = (demangled: string): string => demangled.replace(/\(.*$/, "").trim()
