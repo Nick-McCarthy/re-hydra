@@ -7,7 +7,7 @@ ENV DEBIAN_FRONTEND=noninteractive
 
 RUN apt-get update \
   && apt-get install -y --no-install-recommends \
-    gcc g++ binutils ca-certificates bubblewrap \
+    gcc g++ binutils ca-certificates bubblewrap tini \
     gcc-sh-elf binutils-sh-elf \
   && ln -s /usr/libexec/gcc/sh-elf/13/cc1 /usr/lib/gcc/sh-elf/13/cc1 \
   && rm -rf /var/lib/apt/lists/*
@@ -37,4 +37,8 @@ ENV MATCHD_TIMEOUT_MS=30000
 ENV MATCHD_SANDBOX=bwrap
 
 EXPOSE 3001
+# tini is PID 1: bwrap leaves children that get reparented to PID 1, and node
+# never reaps them. Each zombie keeps its user namespace until reaped, and the
+# kernel limit (max_user_namespaces) was reached after about 6,000 jobs.
+ENTRYPOINT ["/usr/bin/tini", "--"]
 CMD ["node", "--import", "tsx", "src/main.ts"]

@@ -292,7 +292,9 @@ export const runMatchJob = (
 
       const candidateDump = yield* runProcess(
         objdump,
-        ["-d", "-r", "candidate.o"],
+        // -z: without it objdump prints a run of zero bytes as "...", and a
+        // literal-pool word that is 0 until relocated drops out of the symbol.
+        ["-d", "-z", "-r", "candidate.o"],
         work,
         timeoutMs
       ).pipe(
