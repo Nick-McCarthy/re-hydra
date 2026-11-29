@@ -83,13 +83,15 @@ const symbolHeader = (symbol: string): RegExp =>
 /**
  * `<name>` is the ELF text symbol. `<_name>` is the i386 COFF form.
  * `<.name>` is the label objdump prints for an ELFv1 function whose symbol
- * lives in `.opd` rather than `.text`.
+ * lives in `.opd` rather than `.text`. `aliases` are other names at the same
+ * address (see `symbolAliases`), tried last: objdump prints only one of them.
  */
 const findSymbolHeader = (
   lines: ReadonlyArray<string>,
-  symbol: string
+  symbol: string,
+  aliases: ReadonlyArray<string> = []
 ): { readonly header: number; readonly start: number } | undefined => {
-  for (const name of [symbol, `_${symbol}`, `.${symbol}`]) {
+  for (const name of [symbol, `_${symbol}`, `.${symbol}`, ...aliases]) {
     const headerRe = symbolHeader(name)
     for (let i = 0; i < lines.length; i++) {
       const match = headerRe.exec(lines[i] ?? "")
@@ -157,7 +159,8 @@ export const extractSymbolMachineCode = (
   symbol: string,
   size: number,
   widths: RelocationWidths = allRelocationWidths(),
-  endian: ObjectEndian = "little"
+  endian: ObjectEndian = "little",
+  aliases: ReadonlyArray<string> = []
 ):
   | {
     readonly ok: true
@@ -175,7 +178,7 @@ export const extractSymbolMachineCode = (
     return { ok: false, reason: `symbol ${symbol} has no size` }
   }
   const lines = dump.split(/\r?\n/)
-  const found = findSymbolHeader(lines, symbol)
+  const found = findSymbolHeader(lines, symbol, aliases)
   if (found === undefined) {
     return { ok: false, reason: `entry symbol '${symbol}' not found` }
   }

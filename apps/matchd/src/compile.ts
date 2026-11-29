@@ -10,7 +10,7 @@ import { checkFlags, describeRefusal } from "./flagPolicy.js"
 import { disassemblySize, extractSymbolMachineCode, scoreMaskedBytes } from "./normalize.js"
 import { runProcess, truncate, type RunResult } from "./proc.js"
 import { maxFunctionSourceBytes, maxHeadersBytes } from "./sandbox.js"
-import { resolveEntrySymbol, symbolSize } from "./symbols.js"
+import { resolveEntrySymbol, symbolAliases, symbolSize } from "./symbols.js"
 import { resolveTarget } from "./targets/registry.js"
 import { sameCompiler } from "./toolchain.js"
 import { resolveToolchain } from "./toolchains/resolve.js"
@@ -357,7 +357,8 @@ export const runMatchJob = (
         entrySymbol,
         size,
         target.family.relocationWidth,
-        target.endian
+        target.endian,
+        symbolAliases(sizedNm.stdout, entrySymbol)
       )
       if (!extracted.ok) {
         return {
