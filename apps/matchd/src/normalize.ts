@@ -192,7 +192,15 @@ export const extractSymbolMachineCode = (
 
   for (let i = header + 1; i < lines.length; i++) {
     const line = lines[i] ?? ""
-    if (/^[0-9a-fA-F]+\s+<[^>]+>:/.test(line)) break
+    // objdump starts a new block at every symbol, including a label inside
+    // this one (an asm loop label, say). Only a block at or past the end
+    // ends the symbol.
+    const next = /^([0-9a-fA-F]+)\s+<[^>]+>:/.exec(line)
+    if (next?.[1] !== undefined) {
+      const at = Number.parseInt(next[1], 16)
+      if (at <= start || at >= end) break
+      continue
+    }
 
     const reloc = /^\s+([0-9a-fA-F]+):\s+((?:R_|IMAGE_REL_)\S+)(?:\s+(\S+))?/.exec(line)
     if (reloc?.[1] !== undefined && reloc[2] !== undefined) {

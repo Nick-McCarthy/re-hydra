@@ -49,6 +49,16 @@ Compiles with `-c` inside the image sandbox (`MATCHD_SANDBOX=bwrap`): no network
 
 Same auth. Body is the toolchain, `language`, `headers`, `units[]` of `{ symbol, address, size, originalBytesBase64, source }`, and optional `symbols` (the original addresses of functions and data this build does not link) (`src/domain/Job.ts`). A unit with `passed: false` is the chunk to reopen; `compilerOk` is false when the compiler or the link itself fails. How the link places functions, defines known symbols, and blanks base-relative references is in [docs/architecture.md](../../docs/architecture.md#compile); which targets support it is in the roadmap.
 
+## Measuring against a decomp
+
+```bash
+node --import tsx apps/matchd/scripts/measure-decomp.ts pokeemerald [--limit N] [--file name.c ...] [--jobs N] [--keep]
+```
+
+A matching decomp builds the retail ROM, so its linked bytes are a known answer. The script builds the target's image, then clones the decomp at a fixed commit into a Docker volume and builds it there (the first run takes several minutes; nothing is written to this checkout). It sends each C function to a throwaway matchd: the whole translation unit, preprocessed, as `types.h`, and the decomp's flags for that file. The original is the function's bytes from the built ROM. The summary splits functions by the compiler build the decomp uses for each file. Rows go to `.cache/measure/<decomp>.json`. `--limit` takes an evenly spaced sample, `--file` limits the run to some files, and `--keep` leaves the matchd container running so it can be inspected. Results are in [docs/compilers.md](../../docs/compilers.md#measured-against-a-decomp).
+
+Only `pokeemerald` (`gba-agbcc`) is set up. A decomp is a profile in the script: repository, commit, build command, flags, and the files built with another compiler.
+
 ## Pinned sources
 
 Every image is built from pinned inputs, so two builds of the same commit use the same base and the same downloads (audit A-039):

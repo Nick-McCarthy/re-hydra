@@ -53,6 +53,26 @@ test("an alias objdump does not print is found through its other name", () => {
   assert.deepEqual([...extracted.bytes], [0x00, 0xb5, 0x00, 0xbd])
 })
 
+test("a label inside the symbol does not end it", () => {
+  const dump = [
+    "00000660 <WaitCycles>:",
+    " 660:\t210c      \tmovs\tr1, #12",
+    "",
+    "00000662 <WaitCyclesLoop>:",
+    " 662:\t1a40      \tsubs\tr0, r0, r1",
+    " 664:\tdcfd      \tbgt.n\t662 <WaitCyclesLoop>",
+    " 666:\t4770      \tbx\tlr",
+    "",
+    "00000668 <Next>:",
+    " 668:\t4770      \tbx\tlr",
+    ""
+  ].join("\n")
+  const extracted = extractSymbolMachineCode(dump, "WaitCycles", 8)
+  assert.equal(extracted.ok, true)
+  if (!extracted.ok) return
+  assert.deepEqual([...extracted.bytes], [0x0c, 0x21, 0x40, 0x1a, 0xfd, 0xdc, 0x70, 0x47])
+})
+
 test("symbol bytes stop at the symbol size", () => {
   const extracted = extractSymbolMachineCode(paddedDump, "add1", 4)
   assert.equal(extracted.ok, true)

@@ -228,7 +228,7 @@ for (let i = 0; i < 60; i++) {
   await new Promise((resolve) => setTimeout(resolve, 1000))
 }
 
-type Outcome = "matched" | "differs" | "compile-failed" | "refused"
+type Outcome = "matched" | "differs" | "compile-failed" | "refused" | "no-response"
 type Row = Func & {
   readonly outcome: Outcome
   readonly compiler: string
@@ -249,6 +249,7 @@ const measure = async (func: Func): Promise<Row> => {
     naked: naked.has(`${func.file}:${func.name}`)
   }
   const res = await fetch(`http://127.0.0.1:${port}/v1/jobs`, {
+    signal: AbortSignal.timeout(120_000),
     method: "POST",
     headers: { "content-type": "application/json", authorization: `Bearer ${TOKEN}` },
     body: JSON.stringify({
@@ -266,7 +267,11 @@ const measure = async (func: Func): Promise<Row> => {
         { path: "candidate.c", text: "/* The whole unit is in types.h. */\n" }
       ]
     })
-  })
+  }).catch((error: unknown) => error instanceof Error ? error : new Error(String(error)))
+  // A dropped connection is counted, not fatal: it says matchd itself failed.
+  if (res instanceof Error) {
+    return { ...base, outcome: "no-response", diagnostics: `${res.message}: ${String(res.cause ?? "")}` }
+  }
   const body = await res.json() as {
     matched: boolean; score: number; compilerOk: boolean; diagnostics: string; equalInsns: number; originalInsns: number
   }
@@ -303,7 +308,7 @@ rows.sort((a, b) => a.address - b.address)
 
 const count = (list: ReadonlyArray<Row>, outcome: Outcome) => list.filter((row) => row.outcome === outcome).length
 const line = (label: string, list: ReadonlyArray<Row>) =>
-  `${label.padEnd(28)} ${String(list.length).padStart(6)}  matched ${String(count(list, "matched")).padStart(6)}  differs ${String(count(list, "differs")).padStart(5)}  failed ${String(count(list, "compile-failed")).padStart(4)}  refused ${count(list, "refused")}`
+  `${label.padEnd(28)} ${String(list.length).padStart(6)}  matched ${String(count(list, "matched")).padStart(6)}  differs ${String(count(list, "differs")).padStart(5)}  failed ${String(count(list, "compile-failed")).padStart(4)}  refused ${count(list, "refused")}  no response ${count(list, "no-response")}`
 
 const own = rows.filter((row) => row.compiler === target.pin)
 console.log(`${profile.name} on ${profile.target} (${image}), ${rows.length} functions in ${((Date.now() - started) / 1000).toFixed(0)} s`)
