@@ -173,6 +173,8 @@ A match needs the compiler build that made the game, at its version and flags, a
 Licensing and the law are researched separately by the owner. The plan below is the technical work. Each compiler waits for that answer before it runs on the site. Until then it can be built and measured locally.
 
 1. **Measure against a known answer.** For each image, compile functions from a public matching decomp of that console and count how many match. Start with `gba-agbcc` against pret's `pokeemerald`, and `gamecube-mwcc` (mwcc-rs) against a GameCube decomp. This shows whether the match pipeline (masking, relocations, flags) is right before more compilers are added.
+   - **GBA, done 2026-11-29.** `gba-agbcc` matches 15,647 of the 15,648 pokeemerald functions the decomp builds with `agbcc`; the one miss is data, not code. The runs found and fixed four matchd bugs, among them a zombie-process leak that stopped every matchd container after about 6,000 jobs. Results and the bugs are in [compilers.md](compilers.md#measured-against-a-decomp); the script is `apps/matchd/scripts/measure-decomp.ts`.
+   - **GameCube, blocked.** The matching GameCube decomps build from the retail DOL, which is not public, so there is no known answer to compare mwcc-rs with. The other way is to compare it with the real Metrowerks compiler, which waits on the licensing answer.
 2. **Add the GCC- and LLVM-based compilers first.** Rebuilds from source, by expected value:
    - PlayStation: `old-gcc` (2.5.7 to 2.95.2, PSY-Q variants) with `maspsx`;
    - N64: KMC GCC 2.7.2 (`decompals/mips-gcc-2.7.2`);

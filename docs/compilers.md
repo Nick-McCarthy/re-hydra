@@ -13,6 +13,28 @@ How to read the tables:
 
 Static recompilation projects (N64Recomp, PS2Recomp, and similar) translate the original machine code and never compile the game's source, so they are not a source of compilers.
 
+## Measured against a decomp
+
+Roadmap step 1.1. `apps/matchd/scripts/measure-decomp.ts` builds a public matching decomp, then sends each of its C functions to matchd with the decomp's flags and compares it with the bytes of the built ROM (how to run it is in [apps/matchd/README.md](../apps/matchd/README.md#measuring-against-a-decomp)).
+
+| Image | Decomp | Functions | Matched | Measured |
+| --- | --- | --- | --- | --- |
+| `gba-agbcc` | [pret/pokeemerald](https://github.com/pret/pokeemerald) at `8cf51883`, whose build equals the retail ROM | 15,648 the decomp builds with `agbcc` | 15,647. The one miss is `sGFRomHeader`, the ROM header: data in `.text`, not a function | 2026-11-29 |
+
+The same run, for files the decomp builds with other `agbcc` builds:
+
+- `m4a.c` (`old_agbcc`): 44 of 71 match with `agbcc`. The rest need `old_agbcc`.
+- `librfu_intr.c` (`agbcc_arm`, ARM code): 0 of 10 match. It needs `agbcc_arm`.
+
+The first runs found four matchd bugs, fixed before these numbers:
+
+- objdump prints a run of zero bytes as `...`, so a literal-pool word that is 0 until relocated dropped out of the function. About a third of GBA functions failed. matchd now runs `objdump -z`.
+- node was PID 1 in every matchd image and never reaped the children `bwrap` leaves. Each zombie kept its user namespace, and every compile failed after about 6,000 jobs. The images now run `tini` as PID 1.
+- A file with both `X` and a helper `_X` lost `X`: the size lookup took both names and gave up.
+- A function declared with `__attribute__((alias))`, or an assembly function with a label inside it, was cut short or not found, because objdump labels each address with one name.
+
+GameCube (`gamecube-mwcc`) has no known answer yet. The matching GameCube decomps build from the retail DOL, which is not public, and the other reference, the real Metrowerks compiler, waits on the licensing answer.
+
 ## Common tools
 
 | Tool | What it is | Where |
@@ -38,7 +60,7 @@ Static recompilation projects (N64Recomp, PS2Recomp, and similar) translate the 
 
 | Compiler | Base | Versions | Used by | Where | Today |
 | --- | --- | --- | --- | --- | --- |
-| agbcc | GCC | `agbcc`, `old_agbcc`, `agbccpp` (C++), `agbcc-fe8j` (Fire Emblem: The Sacred Stones, Japan) | Games built with Nintendo's SDK compiler; pret's Pokémon decomps match with it | [pret/agbcc](https://github.com/pret/agbcc) builds `agbcc` and `old_agbcc`; decomp.me `gba` | `gba-agbcc` (pret commit da598c1d) |
+| agbcc | GCC | `agbcc`, `old_agbcc`, `agbccpp` (C++), `agbcc-fe8j` (Fire Emblem: The Sacred Stones, Japan) | Games built with Nintendo's SDK compiler; pret's Pokémon decomps match with it | [pret/agbcc](https://github.com/pret/agbcc) builds `agbcc` and `old_agbcc`; decomp.me `gba` | `gba-agbcc` (pret commit da598c1d). Matches 15,647 of 15,648 pokeemerald functions ([measured](#measured-against-a-decomp)) |
 | GCC 2.96 | GCC | `gcc2.96` | Not checked | decomp.me | Missing |
 | ARM SDT / ADS (`armcc`) | Proprietary | Not in the decomp.me list | Third-party games built with ARM's tools | No community package found | Missing |
 
@@ -60,7 +82,7 @@ ARM7 code mostly came prebuilt with Nintendo's SDK. There is no separate ARM7 en
 
 | Compiler | Base | Versions | Used by | Where | Today |
 | --- | --- | --- | --- | --- | --- |
-| Metrowerks CodeWarrior (`mwcceppc`) | Proprietary | 1.x/2.x builds (`mwcc_233_144`, `mwcc_233_159`, `mwcc_233_163`, `mwcc_233_163n`, `mwcc_233_163e`, `mwcc_242_53`, `mwcc_242_81`, `mwcc_247_92` to `mwcc_247_108`), and 4.1/4.2 builds used late in the console's life (`mwcc_41_51213` to `mwcc_42_60422`) | Most games | decomp.me `gc_wii`, run with `wibo` | `gamecube-mwcc` is mwcc-rs, a reimplementation. Untested against real matches |
+| Metrowerks CodeWarrior (`mwcceppc`) | Proprietary | 1.x/2.x builds (`mwcc_233_144`, `mwcc_233_159`, `mwcc_233_163`, `mwcc_233_163n`, `mwcc_233_163e`, `mwcc_242_53`, `mwcc_242_81`, `mwcc_247_92` to `mwcc_247_108`), and 4.1/4.2 builds used late in the console's life (`mwcc_41_51213` to `mwcc_42_60422`) | Most games | decomp.me `gc_wii`, run with `wibo` | `gamecube-mwcc` is mwcc-rs, a reimplementation. Not measured: no public known answer ([why](#measured-against-a-decomp)) |
 | SN Systems ProDG | GCC | `prodg_35`, `prodg_35_b140`, `prodg_37`, `prodg_381`, `prodg_393` | Some third-party games | decomp.me | Missing |
 
 ### Wii
